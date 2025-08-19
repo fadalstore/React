@@ -92,6 +92,42 @@ function TodoList() {
     }
   }
 
+  // Export todos to JSON file
+  function exportTodos() {
+    const dataStr = JSON.stringify(todos, null, 2);
+    const dataBlob = new Blob([dataStr], {type: 'application/json'});
+    const url = URL.createObjectURL(dataBlob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `todos-backup-${new Date().toISOString().split('T')[0]}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Import todos from JSON file
+  function importTodos(event) {
+    const file = event.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const importedTodos = JSON.parse(e.target.result);
+          if (Array.isArray(importedTodos)) {
+            if (window.confirm(`Ma rabaa inaad import gareeyso ${importedTodos.length} todos? Tani waxay ku dari doontaa todos-yaada jira.`)) {
+              setTodos([...todos, ...importedTodos]);
+            }
+          } else {
+            alert('File-kan ma aha mid saxan. Fadlan dooro file JSON ah oo saxan.');
+          }
+        } catch (error) {
+          alert('Qalad ayaa dhacay file-ka import gareynta. Fadlan hubi in uu yahay file JSON saxan.');
+        }
+      };
+      reader.readAsText(file);
+    }
+    event.target.value = '';
+  }
+
   function editTodo(id, newText) {
     if (newText.trim()) {
       setTodos(todos.map(todo => 
@@ -134,6 +170,32 @@ function TodoList() {
   const overdueCount = todos.filter(todo => 
     todo.dueDate && new Date(todo.dueDate) < new Date() && !todo.completed
   ).length;
+
+  // Advanced Statistics
+  const todayCompleted = todos.filter(todo => 
+    todo.completed && todo.completedAt && 
+    new Date(todo.completedAt).toDateString() === new Date().toDateString()
+  ).length;
+  
+  const weeklyCompleted = todos.filter(todo => {
+    if (!todo.completed || !todo.completedAt) return false;
+    const completedDate = new Date(todo.completedAt);
+    const weekAgo = new Date();
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    return completedDate >= weekAgo;
+  }).length;
+
+  const highPriorityPending = todos.filter(todo => 
+    !todo.completed && todo.priority === 'high'
+  ).length;
+
+  const avgCompletionTime = todos.filter(todo => todo.completed && todo.completedAt && todo.createdAt)
+    .map(todo => {
+      const created = new Date(todo.createdAt);
+      const completed = new new Date(todo.completedAt);
+      return (completed - created) / (1000 * 60 * 60 * 24); // days
+    })
+    .reduce((acc, days, _, arr) => acc + days / arr.length, 0);
 
   return (
     <div style={{ 
@@ -432,6 +494,116 @@ function TodoList() {
                 {todos.length > 0 ? Math.round((completedCount / todos.length) * 100) : 0}%
               </div>
               <div style={{ color: isDarkMode ? '#aaa' : '#666' }}>Dhamaystir</div>
+            </div>
+          </div>
+
+          {/* Productivity Dashboard */}
+          <div style={{
+            backgroundColor: isDarkMode ? '#2a2a2a' : '#f0f8ff',
+            padding: '20px',
+            borderRadius: '10px',
+            marginBottom: '20px',
+            border: `2px solid ${isDarkMode ? '#667eea' : '#667eea'}`
+          }}>
+            <h4 style={{ textAlign: 'center', marginBottom: '15px', color: '#667eea' }}>
+              📊 Productivity Dashboard
+            </h4>
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+              gap: '15px',
+              textAlign: 'center'
+            }}>
+              <div style={{ 
+                backgroundColor: isDarkMode ? '#1e3a8a' : '#dbeafe', 
+                padding: '15px', 
+                borderRadius: '8px',
+                border: `1px solid ${isDarkMode ? '#3b82f6' : '#3b82f6'}`
+              }}>
+                <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#3b82f6' }}>{todayCompleted}</div>
+                <div style={{ fontSize: '12px', color: isDarkMode ? '#bbb' : '#666' }}>Maanta Dhameysay</div>
+              </div>
+              <div style={{ 
+                backgroundColor: isDarkMode ? '#166534' : '#dcfce7', 
+                padding: '15px', 
+                borderRadius: '8px',
+                border: `1px solid ${isDarkMode ? '#22c55e' : '#22c55e'}`
+              }}>
+                <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#22c55e' }}>{weeklyCompleted}</div>
+                <div style={{ fontSize: '12px', color: isDarkMode ? '#bbb' : '#666' }}>Todobaadkan</div>
+              </div>
+              <div style={{ 
+                backgroundColor: isDarkMode ? '#991b1b' : '#fee2e2', 
+                padding: '15px', 
+                borderRadius: '8px',
+                border: `1px solid ${isDarkMode ? '#ef4444' : '#ef4444'}`
+              }}>
+                <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#ef4444' }}>{highPriorityPending}</div>
+                <div style={{ fontSize: '12px', color: isDarkMode ? '#bbb' : '#666' }}>Muhiim Sugaya</div>
+              </div>
+              <div style={{ 
+                backgroundColor: isDarkMode ? '#7c2d12' : '#fed7aa', 
+                padding: '15px', 
+                borderRadius: '8px',
+                border: `1px solid ${isDarkMode ? '#ea580c' : '#ea580c'}`
+              }}>
+                <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#ea580c' }}>
+                  {avgCompletionTime ? `${avgCompletionTime.toFixed(1)}d` : '0d'}
+                </div>
+                <div style={{ fontSize: '12px', color: isDarkMode ? '#bbb' : '#666' }}>Celceliska Waqtiga</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Export/Import Section */}
+          <div style={{
+            backgroundColor: isDarkMode ? '#2a2a2a' : 'white',
+            padding: '15px',
+            borderRadius: '8px',
+            marginBottom: '20px',
+            border: `1px solid ${isDarkMode ? '#555' : '#eee'}`
+          }}>
+            <h4 style={{ textAlign: 'center', marginBottom: '15px' }}>💾 Backup & Restore</h4>
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button 
+                onClick={exportTodos}
+                disabled={todos.length === 0}
+                style={{
+                  padding: '10px 20px',
+                  background: todos.length > 0 ? '#28a745' : '#6c757d',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: todos.length > 0 ? 'pointer' : 'not-allowed',
+                  fontSize: '14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
+              >
+                📥 Export ({todos.length})
+              </button>
+              
+              <label style={{
+                padding: '10px 20px',
+                background: '#17a2b8',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px'
+              }}>
+                📤 Import JSON
+                <input
+                  type="file"
+                  accept=".json"
+                  onChange={importTodos}
+                  style={{ display: 'none' }}
+                />
+              </label>
             </div>
           </div>
 
