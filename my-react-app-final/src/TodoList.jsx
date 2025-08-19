@@ -87,6 +87,15 @@ function TodoList() {
     recognition.onerror = (event) => {
       console.error('Voice recognition error:', event.error);
       setIsListening(false);
+      
+      // Show user-friendly error message
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        alert('🎤 Microphone permission ma la siin. Browser settings ka enable gareey microphone permission.');
+      } else if (event.error === 'no-speech') {
+        alert('🔇 Cod la maqal. Fadlan mar kale isku day.');
+      } else {
+        alert('🤖 Voice recognition qalad ayaa dhacay. Internet connection-kaaga eeg.');
+      }
     };
 
     recognition.onend = () => {
@@ -139,12 +148,21 @@ function TodoList() {
   // Request notification permission
   function requestNotificationPermission() {
     if ('Notification' in window) {
+      if (Notification.permission === 'denied') {
+        alert('⚠️ Notifications waa la diiday. Browser settings ka enable gareey notifications si aad u hesho alerts.');
+        return;
+      }
+      
       Notification.requestPermission().then(permission => {
         setNotificationsEnabled(permission === 'granted');
         if (permission === 'granted') {
           showNotification('🎉 Notifications enabled!', 'Waxaad ogaan doontaa markii hawlahaaga ay dhamaadaan');
+        } else if (permission === 'denied') {
+          alert('❌ Notifications permission la diiday. Browser settings ka badal.');
         }
       });
+    } else {
+      alert('❌ Browser-kaagu ma taageero notifications. Modern browser isticmaal.');
     }
   }
 
@@ -547,11 +565,15 @@ function TodoList() {
 
   const avgCompletionTime = todos.filter(todo => todo.completed && todo.completedAt && todo.createdAt)
     .map(todo => {
-      const created = new Date(todo.createdAt);
-      const completed = new Date(todo.completedAt);
-      return (completed - created) / (1000 * 60 * 60 * 24); // days
+      try {
+        const created = new Date(todo.createdAt);
+        const completed = new Date(todo.completedAt);
+        return (completed - created) / (1000 * 60 * 60 * 24); // days
+      } catch (error) {
+        return 0;
+      }
     })
-    .reduce((acc, days, _, arr) => acc + days / arr.length, 0);
+    .reduce((acc, days, _, arr) => arr.length > 0 ? acc + days / arr.length : 0, 0);
 
   return (
     <div style={{ 
