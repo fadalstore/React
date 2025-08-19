@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Contact from './Contact.jsx';
 import About from './About.jsx';
+import TodoList from './TodoList.jsx';
 
 function App() {
   const [count, setCount] = useState(0);
@@ -71,6 +72,8 @@ function App() {
           <button onClick={handleCount}>Waxaan riixay {count} jeer</button>
         </div>
       )}
+
+      {isLoggedIn && <TodoList />}
       
       <About 
         appName="Casharka React" 
