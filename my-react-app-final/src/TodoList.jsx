@@ -326,23 +326,90 @@ function TodoList() {
     }
   }
 
-  // Load todos from localStorage when component mounts
+  // Multiple backup strategies for data persistence
+  const STORAGE_KEYS = {
+    todos: 'react-todos',
+    backup1: 'react-todos-backup-1',
+    backup2: 'react-todos-backup-2',
+    lastSave: 'react-todos-last-save'
+  };
+
+  // Load todos from localStorage with multiple fallbacks
   useEffect(() => {
-    const savedTodos = localStorage.getItem('react-todos');
-    if (savedTodos) {
+    const loadTodosFromStorage = () => {
+      // Try main storage first
       try {
-        const parsedTodos = JSON.parse(savedTodos);
-        setTodos(parsedTodos);
+        const savedTodos = localStorage.getItem(STORAGE_KEYS.todos);
+        if (savedTodos) {
+          const parsedTodos = JSON.parse(savedTodos);
+          setTodos(parsedTodos);
+          console.log('✅ Todos loaded from main storage');
+          return;
+        }
       } catch (error) {
-        console.error('Error loading todos from localStorage:', error);
-        localStorage.removeItem('react-todos');
+        console.warn('Main storage corrupted, trying backup 1...');
       }
-    }
+
+      // Try backup 1
+      try {
+        const backup1 = localStorage.getItem(STORAGE_KEYS.backup1);
+        if (backup1) {
+          const parsedTodos = JSON.parse(backup1);
+          setTodos(parsedTodos);
+          console.log('✅ Todos loaded from backup 1');
+          return;
+        }
+      } catch (error) {
+        console.warn('Backup 1 corrupted, trying backup 2...');
+      }
+
+      // Try backup 2
+      try {
+        const backup2 = localStorage.getItem(STORAGE_KEYS.backup2);
+        if (backup2) {
+          const parsedTodos = JSON.parse(backup2);
+          setTodos(parsedTodos);
+          console.log('✅ Todos loaded from backup 2');
+          return;
+        }
+      } catch (error) {
+        console.warn('All storage corrupted, starting fresh');
+      }
+
+      console.log('📝 Starting with empty todos list');
+    };
+
+    loadTodosFromStorage();
   }, []);
 
-  // Save todos to localStorage whenever todos change
+  // Advanced save with rotating backups
   useEffect(() => {
-    localStorage.setItem('react-todos', JSON.stringify(todos));
+    if (todos.length >= 0) { // Save even empty array
+      try {
+        const todosData = JSON.stringify(todos);
+        const timestamp = new Date().toISOString();
+        
+        // Rotate backups: backup1 -> backup2, main -> backup1, new -> main
+        const currentMain = localStorage.getItem(STORAGE_KEYS.todos);
+        const currentBackup1 = localStorage.getItem(STORAGE_KEYS.backup1);
+        
+        if (currentBackup1) {
+          localStorage.setItem(STORAGE_KEYS.backup2, currentBackup1);
+        }
+        if (currentMain) {
+          localStorage.setItem(STORAGE_KEYS.backup1, currentMain);
+        }
+        
+        // Save new data as main
+        localStorage.setItem(STORAGE_KEYS.todos, todosData);
+        localStorage.setItem(STORAGE_KEYS.lastSave, timestamp);
+        
+        console.log('💾 Data saved with rotating backups at', timestamp);
+      } catch (error) {
+        console.error('❌ Error saving todos:', error);
+        showNotification('⚠️ Qalad dhacay', 'Data-ka ma la kaydin karin. Local storage wuu buuxsamay.');
+      }
+    }
   }, [todos]);
 
   // Toggle dark mode
@@ -466,35 +533,153 @@ function TodoList() {
     }
   }
 
-  // Export todos to JSON file
+  // Advanced export with metadata
   function exportTodos() {
-    const dataStr = JSON.stringify(todos, null, 2);
+    const exportData = {
+      todos: todos,
+      metadata: {
+        exportDate: new Date().toISOString(),
+        totalTodos: todos.length,
+        completedTodos: todos.filter(t => t.completed).length,
+        categories: [...new Set(todos.map(t => t.category))],
+        appVersion: '2.0',
+        lastSave: localStorage.getItem(STORAGE_KEYS.lastSave)
+      }
+    };
+    
+    const dataStr = JSON.stringify(exportData, null, 2);
     const dataBlob = new Blob([dataStr], {type: 'application/json'});
     const url = URL.createObjectURL(dataBlob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `todos-backup-${new Date().toISOString().split('T')[0]}.json`;
+    link.download = `todos-full-backup-${new Date().toISOString().split('T')[0]}.json`;
     link.click();
     URL.revokeObjectURL(url);
+    
+    showNotification('📥 Export Completed', `${todos.length} todos waa la backup garay`);
   }
 
-  // Import todos from JSON file
+  // Data recovery functions
+  function recoverFromBackup(backupLevel) {
+    const backupKey = backupLevel === 1 ? STORAGE_KEYS.backup1 : STORAGE_KEYS.backup2;
+    try {
+      const backupData = localStorage.getItem(backupKey);
+      if (backupData) {
+        const parsedTodos = JSON.parse(backupData);
+        if (window.confirm(`Ma rabaa inaad soo celiso ${parsedTodos.length} todos from backup ${backupLevel}?`)) {
+          setTodos(parsedTodos);
+          showNotification('🔄 Recovery Successful', `Data waa la soo celiyay backup ${backupLevel} ka`);
+        }
+      } else {
+        alert(`❌ Backup ${backupLevel} ma jiro`);
+      }
+    } catch (error) {
+      alert(`❌ Backup ${backupLevel} waa corrupted`);
+    }
+  }
+
+  // Clear all storage
+  function clearAllStorage() {
+    if (window.confirm('⚠️ DIGNIIN: Tani waxay tirtiri doontaa DHAMMAAN data-ka including backups. Ma hubtaa?')) {
+      if (window.confirm('🚨 LAST WARNING: All data will be PERMANENTLY deleted. Continue?')) {
+        Object.values(STORAGE_KEYS).forEach(key => {
+          localStorage.removeItem(key);
+        });
+        setTodos([]);
+        showNotification('🗑️ Storage Cleared', 'Dhammaan data-ka waa la tirtiray');
+      }
+    }
+  }
+
+  // Storage health check
+  function checkStorageHealth() {
+    const healthReport = {
+      mainStorage: !!localStorage.getItem(STORAGE_KEYS.todos),
+      backup1: !!localStorage.getItem(STORAGE_KEYS.backup1),
+      backup2: !!localStorage.getItem(STORAGE_KEYS.backup2),
+      lastSave: localStorage.getItem(STORAGE_KEYS.lastSave),
+      storageUsed: JSON.stringify(localStorage).length,
+      storageLimit: 5242880 // ~5MB typical limit
+    };
+
+    console.log('💊 Storage Health Report:', healthReport);
+    
+    const usagePercent = (healthReport.storageUsed / healthReport.storageLimit * 100).toFixed(1);
+    
+    alert(`💊 Storage Health Report:
+    
+✅ Main Storage: ${healthReport.mainStorage ? 'OK' : 'Missing'}
+✅ Backup 1: ${healthReport.backup1 ? 'OK' : 'Missing'}  
+✅ Backup 2: ${healthReport.backup2 ? 'OK' : 'Missing'}
+📅 Last Save: ${healthReport.lastSave || 'Never'}
+💾 Storage Used: ${usagePercent}% (${(healthReport.storageUsed/1024).toFixed(1)}KB)
+
+${usagePercent > 80 ? '⚠️ Storage fadhi ku dirir ah!' : '✅ Storage caafimaad qaba'}`);
+  }
+
+  // Enhanced import with metadata support
   function importTodos(event) {
     const file = event.target.files[0];
     if (file) {
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
-          const importedTodos = JSON.parse(e.target.result);
-          if (Array.isArray(importedTodos)) {
-            if (window.confirm(`Ma rabaa inaad import gareeyso ${importedTodos.length} todos? Tani waxay ku dari doontaa todos-yaada jira.`)) {
-              setTodos([...todos, ...importedTodos]);
-            }
+          const importedData = JSON.parse(e.target.result);
+          
+          // Check if it's new format with metadata
+          let todosToImport = [];
+          let metadata = null;
+          
+          if (importedData.todos && Array.isArray(importedData.todos)) {
+            // New format with metadata
+            todosToImport = importedData.todos;
+            metadata = importedData.metadata;
+          } else if (Array.isArray(importedData)) {
+            // Old format - direct array
+            todosToImport = importedData;
           } else {
-            alert('File-kan ma aha mid saxan. Fadlan dooro file JSON ah oo saxan.');
+            alert('❌ File format ma aha mid la aqoonsado. Fadlan dooro valid todos backup file.');
+            return;
+          }
+
+          // Validate todos structure
+          const validTodos = todosToImport.filter(todo => 
+            todo && typeof todo === 'object' && todo.text && typeof todo.text === 'string'
+          );
+
+          if (validTodos.length === 0) {
+            alert('❌ File-kan valid todos ma leh.');
+            return;
+          }
+
+          const metadataInfo = metadata ? `
+📊 Backup Info:
+• Export Date: ${new Date(metadata.exportDate).toLocaleDateString()}
+• Original Total: ${metadata.totalTodos}
+• Original Completed: ${metadata.completedTodos}
+• App Version: ${metadata.appVersion || 'Unknown'}` : '';
+
+          if (window.confirm(`🔄 Import Details:
+${metadataInfo}
+
+Valid Todos Found: ${validTodos.length}
+Current Todos: ${todos.length}
+
+Ma rabaa inaad import gareeyso? Tani waxay ku dari doontaa todos-yaada jira.`)) {
+            
+            // Add import timestamp to each todo
+            const todosWithImportFlag = validTodos.map(todo => ({
+              ...todo,
+              imported: true,
+              importedAt: new Date().toISOString()
+            }));
+            
+            setTodos([...todos, ...todosWithImportFlag]);
+            showNotification('📤 Import Successful', `${validTodos.length} todos waa la import garay`);
           }
         } catch (error) {
-          alert('Qalad ayaa dhacay file-ka import gareynta. Fadlan hubi in uu yahay file JSON saxan.');
+          console.error('Import error:', error);
+          alert('❌ Qalad ayaa dhacay file-ka import gareynta. File-ku waa corrupted ama format-ku waa wrong.');
         }
       };
       reader.readAsText(file);
@@ -1245,48 +1430,65 @@ function TodoList() {
             </div>
           </div>
 
-          {/* Export/Import Section */}
+          {/* Advanced Storage Management */}
           <div style={{
             backgroundColor: isDarkMode ? '#2a2a2a' : 'white',
-            padding: '15px',
-            borderRadius: '8px',
+            padding: '20px',
+            borderRadius: '10px',
             marginBottom: '20px',
-            border: `1px solid ${isDarkMode ? '#555' : '#eee'}`
+            border: `2px solid ${isDarkMode ? '#667eea' : '#667eea'}`
           }}>
-            <h4 style={{ textAlign: 'center', marginBottom: '15px' }}>💾 Backup & Restore</h4>
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <h4 style={{ textAlign: 'center', marginBottom: '15px', color: '#667eea' }}>
+              🛡️ Advanced Data Management
+            </h4>
+            
+            {/* Last Save Info */}
+            <div style={{
+              backgroundColor: isDarkMode ? '#1e3a8a' : '#dbeafe',
+              padding: '10px',
+              borderRadius: '6px',
+              marginBottom: '15px',
+              textAlign: 'center',
+              fontSize: '13px'
+            }}>
+              <strong>📅 Last Auto-Save:</strong> {
+                localStorage.getItem(STORAGE_KEYS.lastSave) ? 
+                new Date(localStorage.getItem(STORAGE_KEYS.lastSave)).toLocaleString('so-SO') : 
+                'Never'
+              }
+            </div>
+
+            {/* Main Backup Controls */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', marginBottom: '15px' }}>
               <button 
                 onClick={exportTodos}
                 disabled={todos.length === 0}
                 style={{
-                  padding: '10px 20px',
+                  padding: '12px 16px',
                   background: todos.length > 0 ? '#28a745' : '#6c757d',
                   color: 'white',
                   border: 'none',
                   borderRadius: '8px',
                   cursor: todos.length > 0 ? 'pointer' : 'not-allowed',
                   fontSize: '14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px'
+                  fontWeight: 'bold'
                 }}
               >
-                📥 Export ({todos.length})
+                📥 Full Export ({todos.length})
               </button>
               
               <label style={{
-                padding: '10px 20px',
+                padding: '12px 16px',
                 background: '#17a2b8',
                 color: 'white',
                 border: 'none',
                 borderRadius: '8px',
                 cursor: 'pointer',
                 fontSize: '14px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px'
+                fontWeight: 'bold',
+                textAlign: 'center'
               }}>
-                📤 Import JSON
+                📤 Import Backup
                 <input
                   type="file"
                   accept=".json"
@@ -1294,6 +1496,93 @@ function TodoList() {
                   style={{ display: 'none' }}
                 />
               </label>
+
+              <button 
+                onClick={checkStorageHealth}
+                style={{
+                  padding: '12px 16px',
+                  background: '#6f42c1',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: 'bold'
+                }}
+              >
+                💊 Storage Health
+              </button>
+            </div>
+
+            {/* Recovery Options */}
+            <div style={{
+              backgroundColor: isDarkMode ? '#1e1e1e' : '#f8f9ff',
+              padding: '15px',
+              borderRadius: '8px',
+              marginBottom: '15px',
+              border: `1px solid ${isDarkMode ? '#555' : '#eee'}`
+            }}>
+              <h5 style={{ color: '#dc3545', marginBottom: '10px', textAlign: 'center' }}>
+                🔄 Data Recovery Options
+              </h5>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+                <button 
+                  onClick={() => recoverFromBackup(1)}
+                  style={{
+                    padding: '8px 12px',
+                    background: '#fd7e14',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    fontSize: '13px'
+                  }}
+                >
+                  📋 Backup 1
+                </button>
+                
+                <button 
+                  onClick={() => recoverFromBackup(2)}
+                  style={{
+                    padding: '8px 12px',
+                    background: '#fd7e14',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    fontSize: '13px'
+                  }}
+                >
+                  📋 Backup 2
+                </button>
+                
+                <button 
+                  onClick={clearAllStorage}
+                  style={{
+                    padding: '8px 12px',
+                    background: '#dc3545',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    fontSize: '13px'
+                  }}
+                >
+                  🗑️ Clear All
+                </button>
+              </div>
+            </div>
+
+            {/* Auto-Backup Status */}
+            <div style={{
+              backgroundColor: isDarkMode ? '#166534' : '#dcfce7',
+              padding: '10px',
+              borderRadius: '6px',
+              textAlign: 'center',
+              fontSize: '12px',
+              color: isDarkMode ? '#22c55e' : '#166534'
+            }}>
+              ✅ <strong>Auto-Backup Enabled:</strong> Xogta waa la kaydiyaa automatic-ally with 3 rotating backups
             </div>
           </div>
 
