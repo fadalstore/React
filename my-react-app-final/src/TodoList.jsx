@@ -18,8 +18,26 @@ const TASK_TEMPLATES = [
   { id: 'daily', name: 'Hawlaha Maalinlaha', tasks: ['☀️ Subax tooso', '💧 Biyo cab', '🏃‍♂️ Jimicsi samee', '📚 Wax akhriso'] },
   { id: 'work', name: 'Hawlaha Shaqada', tasks: ['📧 Email-ada eeg', '📝 Report samee', '📞 Client la hadal', '📊 Data update gareey'] },
   { id: 'study', name: 'Hawlaha Waxbarashada', tasks: ['📖 Buug akhriso', '✍️ Notes qor', '💻 Online course daawo', '🧠 Test samee'] },
-  { id: 'health', name: 'Hawlaha Caafimaadka', tasks: ['🚶‍♀️ Socod samee', '🥗 Cunto caafimaad leh cun', '😴 8 saacadood hurdo', '🧘‍♀️ Meditation samee'] }
+  { id: 'health', name: 'Hawlaha Caafimaadka', tasks: ['🚶‍♀️ Socod samee', '🥗 Cunto caafimaad leh cun', '😴 8 saacadood hurdo', '🧘‍♀️ Meditation samee'] },
+  { id: 'ai', name: 'AI Smart Suggestions', tasks: [] }
 ];
+
+// AI Smart Categorization
+const SMART_KEYWORDS = {
+  work: ['meeting', 'shaqo', 'email', 'report', 'client', 'project', 'deadline', 'conference'],
+  study: ['study', 'waxbarasho', 'exam', 'homework', 'research', 'book', 'course', 'learn'],
+  health: ['exercise', 'jimicsi', 'doctor', 'medicine', 'workout', 'diet', 'sleep', 'meditation'],
+  personal: ['family', 'friend', 'shopping', 'home', 'clean', 'cook', 'birthday', 'vacation']
+};
+
+// AI Task Suggestions based on time and productivity patterns
+const AI_SUGGESTIONS = {
+  morning: ['☀️ Subax tooso si wakhti ah', '🧘‍♀️ 10 daqiiqo meditation', '📝 Maanta ujeedadaada qoro'],
+  afternoon: ['☕ Coffee break qaado', '📊 Shaqada progress-ka eeg', '🚶‍♀️ 15 daqiiqo socod'],
+  evening: ['📚 Wax cusub akhriso', '👨‍👩‍👧‍👦 Family time', '🌅 Berri ujeedadaada samee'],
+  productivity_low: ['🎯 Hawl yar oo fudud bilow', '⏰ 25 daqiiqo focus session', '🎵 Muusik dhageyso'],
+  productivity_high: ['🚀 Hawlaha muhiimka ah samee', '📈 Mashruuc weyn ka shaqee', '🎯 Challenge cusub qaado']
+};
 
 function TodoList() {
   const [todos, setTodos] = useState([]);
@@ -35,6 +53,260 @@ function TodoList() {
   const [activeTimers, setActiveTimers] = useState({});
   const [showTemplates, setShowTemplates] = useState(false);
   const [timeSpent, setTimeSpent] = useState({});
+  const [aiSuggestions, setAiSuggestions] = useState([]);
+  const [showAiPanel, setShowAiPanel] = useState(false);
+  const [aiInsights, setAiInsights] = useState({});
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceSupported, setVoiceSupported] = useState(false);
+
+  // Initialize voice recognition
+  useEffect(() => {
+    setVoiceSupported('webkitSpeechRecognition' in window || 'SpeechRecognition' in window);
+  }, []);
+
+  function startVoiceInput() {
+    if (!voiceSupported) return;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    
+    recognition.lang = 'so-SO'; // Somali language
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      setIsListening(true);
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript.toLowerCase();
+      processVoiceCommand(transcript);
+    };
+
+    recognition.onerror = (event) => {
+      console.error('Voice recognition error:', event.error);
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognition.start();
+  }
+
+  function processVoiceCommand(command) {
+    // Simple voice command processing
+    if (command.includes('ku dar') || command.includes('add')) {
+      const taskText = command.replace(/ku dar|add/gi, '').trim();
+      if (taskText) {
+        setInputValue(taskText);
+        setSelectedCategory(smartCategorize(taskText));
+        showNotification('🎤 Voice command received', `Task "${taskText}" waa la geliyay`);
+      }
+    } else if (command.includes('dhammaan') || command.includes('all done')) {
+      // Mark all as completed
+      setTodos(prev => prev.map(todo => ({ ...todo, completed: true, completedAt: new Date().toISOString() })));
+      showNotification('🎉 All tasks completed!', 'Dhammaan hawlahaaga waa la dhameeyay');
+    } else {
+      // Default: add as new task
+      setInputValue(command);
+      setSelectedCategory(smartCategorize(command));
+      showNotification('🎤 Voice input', `"${command}" waa la geliyay`);
+    }
+  }
+
+  // Initialize notifications and service worker
+  useEffect(() => {
+    // Register service worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js')
+        .then(registration => {
+          console.log('SW registered: ', registration);
+        })
+        .catch(registrationError => {
+          console.log('SW registration failed: ', registrationError);
+        });
+    }
+
+    // Check notification permission
+    if ('Notification' in window) {
+      setNotificationsEnabled(Notification.permission === 'granted');
+    }
+  }, []);
+
+  // Request notification permission
+  function requestNotificationPermission() {
+    if ('Notification' in window) {
+      Notification.requestPermission().then(permission => {
+        setNotificationsEnabled(permission === 'granted');
+        if (permission === 'granted') {
+          showNotification('🎉 Notifications enabled!', 'Waxaad ogaan doontaa markii hawlahaaga ay dhamaadaan');
+        }
+      });
+    }
+  }
+
+  // Show notification
+  function showNotification(title, body, options = {}) {
+    if (notificationsEnabled && 'Notification' in window) {
+      new Notification(title, {
+        body,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        ...options
+      });
+    }
+  }
+
+  // Check for due tasks and send notifications
+  useEffect(() => {
+    const checkDueTasks = () => {
+      const now = new Date();
+      const dueSoon = todos.filter(todo => {
+        if (!todo.dueDate || todo.completed) return false;
+        const dueDate = new Date(todo.dueDate);
+        const timeDiff = dueDate.getTime() - now.getTime();
+        const hoursDiff = timeDiff / (1000 * 3600);
+        return hoursDiff <= 24 && hoursDiff > 0; // Due within 24 hours
+      });
+
+      dueSoon.forEach(todo => {
+        const category = CATEGORIES.find(cat => cat.id === todo.category);
+        showNotification(
+          `⏰ Hawl u dhow dhamaadka: ${todo.text}`,
+          `Qaybta: ${category?.name} | Due: ${new Date(todo.dueDate).toLocaleDateString()}`,
+          { tag: `due-${todo.id}` }
+        );
+      });
+    };
+
+    const interval = setInterval(checkDueTasks, 60000 * 60); // Check every hour
+    return () => clearInterval(interval);
+  }, [todos, notificationsEnabled]);
+
+  // AI Smart Categorization
+  function smartCategorize(text) {
+    const lowerText = text.toLowerCase();
+    for (const [category, keywords] of Object.entries(SMART_KEYWORDS)) {
+      if (keywords.some(keyword => lowerText.includes(keyword))) {
+        return category;
+      }
+    }
+    return 'personal'; // default
+  }
+
+  // Generate AI suggestions based on current time and productivity
+  function generateAiSuggestions() {
+    const now = new Date();
+    const hour = now.getHours();
+    const recentCompletions = todos.filter(todo => 
+      todo.completed && todo.completedAt && 
+      new Date(todo.completedAt) > new Date(Date.now() - 60 * 60 * 1000) // last hour
+    ).length;
+
+    let suggestions = [];
+    
+    if (hour >= 6 && hour < 12) {
+      suggestions.push(...AI_SUGGESTIONS.morning);
+    } else if (hour >= 12 && hour < 18) {
+      suggestions.push(...AI_SUGGESTIONS.afternoon);
+    } else {
+      suggestions.push(...AI_SUGGESTIONS.evening);
+    }
+
+    // Add productivity-based suggestions
+    if (recentCompletions >= 3) {
+      suggestions.push(...AI_SUGGESTIONS.productivity_high);
+    } else {
+      suggestions.push(...AI_SUGGESTIONS.productivity_low);
+    }
+
+    return suggestions.slice(0, 5); // limit to 5 suggestions
+  }
+
+  // Generate AI insights
+  function generateAiInsights() {
+    const now = new Date();
+    const today = now.toDateString();
+    const todayTasks = todos.filter(todo => 
+      new Date(todo.createdAt).toDateString() === today
+    );
+    
+    const insights = {
+      bestTime: getMostProductiveTime(),
+      categoryDistribution: getCategoryDistribution(),
+      streakDays: getCompletionStreak(),
+      timeSpentToday: getTotalTimeSpentToday(),
+      recommendation: getPersonalizedRecommendation()
+    };
+    
+    return insights;
+  }
+
+  function getMostProductiveTime() {
+    const completedTasks = todos.filter(todo => todo.completed && todo.completedAt);
+    const hourCounts = {};
+    
+    completedTasks.forEach(todo => {
+      const hour = new Date(todo.completedAt).getHours();
+      hourCounts[hour] = (hourCounts[hour] || 0) + 1;
+    });
+    
+    const bestHour = Object.entries(hourCounts).reduce((a, b) => hourCounts[a[0]] > hourCounts[b[0]] ? a : b, [0, 0]);
+    return `${bestHour[0]}:00 - ${parseInt(bestHour[0]) + 1}:00`;
+  }
+
+  function getCategoryDistribution() {
+    const categoryStats = {};
+    todos.forEach(todo => {
+      categoryStats[todo.category] = (categoryStats[todo.category] || 0) + 1;
+    });
+    return categoryStats;
+  }
+
+  function getCompletionStreak() {
+    // Simple streak calculation - days with at least one completed task
+    let streak = 0;
+    for (let i = 0; i < 30; i++) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      const dateStr = date.toDateString();
+      
+      const hasCompleted = todos.some(todo => 
+        todo.completed && todo.completedAt && 
+        new Date(todo.completedAt).toDateString() === dateStr
+      );
+      
+      if (hasCompleted) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  function getTotalTimeSpentToday() {
+    const today = new Date().toDateString();
+    return Object.values(timeSpent).reduce((total, time) => total + time, 0);
+  }
+
+  function getPersonalizedRecommendation() {
+    const pendingHigh = todos.filter(todo => !todo.completed && todo.priority === 'high').length;
+    const overdue = todos.filter(todo => 
+      todo.dueDate && new Date(todo.dueDate) < new Date() && !todo.completed
+    ).length;
+
+    if (overdue > 0) {
+      return `Waxaad leedahay ${overdue} hawl oo dhaafay. Bilow kuwa ugu muhiimsan!`;
+    } else if (pendingHigh > 0) {
+      return `${pendingHigh} hawl oo muhiim ah ayaa sugaya. Focus ku samee!`;
+    } else {
+      return 'Waxaad si fiican u socotaa! Hawl cusub ku dar ama nasasho qaado.';
+    }
+  }
 
   // Load todos from localStorage when component mounts
   useEffect(() => {
@@ -113,18 +385,32 @@ function TodoList() {
 
   function addTodo() {
     if (inputValue.trim()) {
+      const smartCategory = smartCategorize(inputValue.trim());
       const newTodo = {
         id: Date.now(),
         text: inputValue.trim(),
         completed: false,
-        category: selectedCategory,
+        category: selectedCategory === 'personal' ? smartCategory : selectedCategory, // Use AI if default
         priority: selectedPriority,
         dueDate: dueDate || null,
-        createdAt: new Date().toISOString()
+        createdAt: new Date().toISOString(),
+        aiSuggested: smartCategory !== selectedCategory
       };
       setTodos([...todos, newTodo]);
       setInputValue('');
       setDueDate('');
+      
+      // Show AI suggestion notification
+      if (smartCategory !== selectedCategory && selectedCategory === 'personal') {
+        const categoryName = CATEGORIES.find(c => c.id === smartCategory)?.name;
+        setTimeout(() => {
+          if (window.confirm(`🤖 AI wuxuu ku talo bixiyay in hawlani ku dar: "${categoryName}". Ma rabtaa inaad isbedelto?`)) {
+            setTodos(prev => prev.map(todo => 
+              todo.id === newTodo.id ? { ...todo, category: smartCategory } : todo
+            ));
+          }
+        }, 500);
+      }
     }
   }
 
@@ -133,6 +419,15 @@ function TodoList() {
   }
 
   function toggleComplete(id) {
+    const todo = todos.find(t => t.id === id);
+    if (todo && !todo.completed) {
+      // Show completion notification
+      showNotification(
+        '🎉 Hawl la dhameeyay!',
+        `"${todo.text}" waa la dhameeyay. Waxaad sameysay ${completedCount + 1}/${todos.length} hawl.`
+      );
+    }
+
     setTodos(todos.map(todo => 
       todo.id === id ? { 
         ...todo, 
@@ -412,8 +707,188 @@ function TodoList() {
           >
             📋 Templates
           </button>
+          
+          <button 
+            onClick={() => setShowAiPanel(!showAiPanel)}
+            style={{ 
+              padding: '12px 20px', 
+              backgroundColor: '#4facfe', 
+              color: 'white', 
+              border: 'none', 
+              borderRadius: '8px', 
+              cursor: 'pointer',
+              fontSize: '16px',
+              fontWeight: 'bold'
+            }}
+          >
+            🤖 AI Assistant
+          </button>
+
+          {voiceSupported && (
+            <button 
+              onClick={startVoiceInput}
+              disabled={isListening}
+              style={{ 
+                padding: '12px 20px', 
+                backgroundColor: isListening ? '#dc3545' : '#28a745', 
+                color: 'white', 
+                border: 'none', 
+                borderRadius: '8px', 
+                cursor: isListening ? 'not-allowed' : 'pointer',
+                fontSize: '16px',
+                fontWeight: 'bold'
+              }}
+            >
+              {isListening ? '🎤 Dhagaysan...' : '🎤 Voice Input'}
+            </button>
+          )}
         </div>
       </div>
+
+      {/* AI Smart Panel */}
+      {showAiPanel && (
+        <div style={{
+          backgroundColor: isDarkMode ? '#2a2a2a' : '#f0f8ff',
+          padding: '20px',
+          borderRadius: '10px',
+          marginBottom: '20px',
+          border: `2px solid ${isDarkMode ? '#4facfe' : '#4facfe'}`
+        }}>
+          <h4 style={{ textAlign: 'center', marginBottom: '15px', color: '#4facfe' }}>
+            🤖 AI Smart Assistant
+          </h4>
+          
+          {/* AI Suggestions */}
+          <div style={{ marginBottom: '20px' }}>
+            <h5 style={{ color: isDarkMode ? '#fff' : '#333', marginBottom: '10px' }}>
+              💡 Smart Suggestions
+            </h5>
+            <div style={{ display: 'grid', gap: '10px' }}>
+              {generateAiSuggestions().map((suggestion, index) => (
+                <div key={index} style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '10px',
+                  backgroundColor: isDarkMode ? '#1e1e1e' : 'white',
+                  borderRadius: '8px',
+                  border: `1px solid ${isDarkMode ? '#555' : '#eee'}`
+                }}>
+                  <span style={{ color: isDarkMode ? '#ccc' : '#666', fontSize: '14px' }}>
+                    {suggestion}
+                  </span>
+                  <button
+                    onClick={() => {
+                      setInputValue(suggestion);
+                      setSelectedCategory(smartCategorize(suggestion));
+                    }}
+                    style={{
+                      padding: '5px 10px',
+                      backgroundColor: '#4facfe',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '5px',
+                      cursor: 'pointer',
+                      fontSize: '12px'
+                    }}
+                  >
+                    ➕ Add
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* AI Insights */}
+          <div style={{ marginBottom: '15px' }}>
+            <h5 style={{ color: isDarkMode ? '#fff' : '#333', marginBottom: '10px' }}>
+              📊 AI Insights
+            </h5>
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+              gap: '15px'
+            }}>
+              <div style={{
+                backgroundColor: isDarkMode ? '#1e3a8a' : '#dbeafe',
+                padding: '15px',
+                borderRadius: '8px',
+                textAlign: 'center'
+              }}>
+                <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#3b82f6' }}>
+                  {getMostProductiveTime()}
+                </div>
+                <div style={{ fontSize: '12px', color: isDarkMode ? '#bbb' : '#666' }}>
+                  Waqtigaaga ugu wanaagsan
+                </div>
+              </div>
+              
+              <div style={{
+                backgroundColor: isDarkMode ? '#166534' : '#dcfce7',
+                padding: '15px',
+                borderRadius: '8px',
+                textAlign: 'center'
+              }}>
+                <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#22c55e' }}>
+                  {getCompletionStreak()} maalmood
+                </div>
+                <div style={{ fontSize: '12px', color: isDarkMode ? '#bbb' : '#666' }}>
+                  Completion Streak
+                </div>
+              </div>
+              
+              <div style={{
+                backgroundColor: isDarkMode ? '#7c2d12' : '#fed7aa',
+                padding: '15px',
+                borderRadius: '8px',
+                textAlign: 'center'
+              }}>
+                <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#ea580c' }}>
+                  {formatTime(getTotalTimeSpentToday())}
+                </div>
+                <div style={{ fontSize: '12px', color: isDarkMode ? '#bbb' : '#666' }}>
+                  Maanta Waqti La Qaatay
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* AI Recommendation */}
+          <div style={{
+            backgroundColor: isDarkMode ? '#1e1e1e' : 'white',
+            padding: '15px',
+            borderRadius: '8px',
+            border: `1px solid ${isDarkMode ? '#555' : '#eee'}`,
+            marginBottom: '15px'
+          }}>
+            <h6 style={{ color: '#4facfe', marginBottom: '8px' }}>🎯 Personalized Recommendation</h6>
+            <p style={{ 
+              color: isDarkMode ? '#ccc' : '#666', 
+              fontSize: '14px', 
+              margin: 0,
+              lineHeight: '1.4'
+            }}>
+              {getPersonalizedRecommendation()}
+            </p>
+          </div>
+
+          <div style={{ textAlign: 'center' }}>
+            <button
+              onClick={() => setShowAiPanel(false)}
+              style={{
+                padding: '10px 20px',
+                backgroundColor: '#6c757d',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer'
+              }}
+            >
+              ✕ Xir AI Panel
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Task Templates */}
       {showTemplates && (
@@ -698,6 +1173,53 @@ function TodoList() {
                 </div>
                 <div style={{ fontSize: '12px', color: isDarkMode ? '#bbb' : '#666' }}>Celceliska Waqtiga</div>
               </div>
+            </div>
+          </div>
+
+          {/* Notifications Section */}
+          <div style={{
+            backgroundColor: isDarkMode ? '#2a2a2a' : 'white',
+            padding: '15px',
+            borderRadius: '8px',
+            marginBottom: '20px',
+            border: `1px solid ${isDarkMode ? '#555' : '#eee'}`
+          }}>
+            <h4 style={{ textAlign: 'center', marginBottom: '15px' }}>🔔 Smart Notifications</h4>
+            <div style={{ textAlign: 'center' }}>
+              {!notificationsEnabled ? (
+                <div>
+                  <p style={{ color: isDarkMode ? '#ccc' : '#666', fontSize: '14px', marginBottom: '15px' }}>
+                    Enable notifications si aad u hesho ogeysiis markii hawlahaagu dhamaadaan ama ay u dhow yihiin dhamaadka.
+                  </p>
+                  <button
+                    onClick={requestNotificationPermission}
+                    style={{
+                      padding: '12px 24px',
+                      backgroundColor: '#28a745',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      fontSize: '16px',
+                      fontWeight: 'bold'
+                    }}
+                  >
+                    🔔 Enable Notifications
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <p style={{ color: '#28a745', fontSize: '14px', marginBottom: '10px', fontWeight: 'bold' }}>
+                    ✅ Notifications waa enabled! 
+                  </p>
+                  <p style={{ color: isDarkMode ? '#ccc' : '#666', fontSize: '13px' }}>
+                    Waxaad ogaan doontaa:
+                    <br />• Markii hawl dhameysato
+                    <br />• Markii hawl u dhow dhamaadka (24 hours)
+                    <br />• Daily productivity reminders
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
