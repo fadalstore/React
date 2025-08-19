@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 
 const CATEGORIES = [
@@ -25,6 +24,7 @@ function TodoList() {
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterPriority, setFilterPriority] = useState('all');
   const [sortBy, setSortBy] = useState('created');
+  const [isDarkMode, setIsDarkMode] = useState(false);
 
   // Load todos from localStorage when component mounts
   useEffect(() => {
@@ -44,6 +44,11 @@ function TodoList() {
   useEffect(() => {
     localStorage.setItem('react-todos', JSON.stringify(todos));
   }, [todos]);
+
+  // Toggle dark mode
+  const toggleDarkMode = () => {
+    setIsDarkMode(!isDarkMode);
+  };
 
   function addTodo() {
     if (inputValue.trim()) {
@@ -132,30 +137,41 @@ function TodoList() {
 
   return (
     <div style={{ 
-      border: '2px solid #667eea', 
+      border: `2px solid ${isDarkMode ? '#667eea' : '#667eea'}`, 
       padding: '20px', 
       margin: '20px auto', 
       borderRadius: '10px', 
-      backgroundColor: '#f8f9ff',
+      backgroundColor: isDarkMode ? '#1e1e1e' : '#f8f9ff',
+      color: isDarkMode ? '#ffffff' : '#000000',
       maxWidth: '900px'
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
         <h3>📝 Liiska Hawlahaaga</h3>
-        <div style={{ fontSize: '12px', color: '#666' }}>
-          💾 Auto-saved locally
-        </div>
+        <button onClick={toggleDarkMode} style={{
+          padding: '8px 16px',
+          backgroundColor: isDarkMode ? '#ffffff' : '#667eea',
+          color: isDarkMode ? '#000000' : 'white',
+          border: 'none',
+          borderRadius: '8px',
+          cursor: 'pointer'
+        }}>
+          {isDarkMode ? '☀️ Day Mode' : '🌙 Dark Mode'}
+        </button>
       </div>
-      
+      <div style={{ fontSize: '12px', color: isDarkMode ? '#aaa' : '#666' }}>
+        💾 Auto-saved locally
+      </div>
+
       {/* Add Todo Form */}
       <div style={{ 
-        backgroundColor: 'white', 
+        backgroundColor: isDarkMode ? '#2a2a2a' : 'white', 
         padding: '20px', 
         borderRadius: '10px', 
         marginBottom: '20px',
-        border: '1px solid #eee'
+        border: `1px solid ${isDarkMode ? '#555' : '#eee'}`
       }}>
         <h4>Hawl Cusub Ku Dar</h4>
-        
+
         <div style={{ marginBottom: '15px' }}>
           <input
             type="text"
@@ -166,10 +182,12 @@ function TodoList() {
             style={{ 
               width: '100%', 
               padding: '12px', 
-              border: '2px solid #ddd', 
+              border: `2px solid ${isDarkMode ? '#555' : '#ddd'}`, 
               borderRadius: '8px', 
               fontSize: '16px',
-              marginBottom: '10px'
+              marginBottom: '10px',
+              backgroundColor: isDarkMode ? '#333' : 'white',
+              color: isDarkMode ? '#fff' : '#000'
             }}
           />
         </div>
@@ -180,7 +198,14 @@ function TodoList() {
             <select 
               value={selectedCategory} 
               onChange={(e) => setSelectedCategory(e.target.value)}
-              style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '6px' }}
+              style={{ 
+                width: '100%', 
+                padding: '10px', 
+                border: `1px solid ${isDarkMode ? '#555' : '#ddd'}`, 
+                borderRadius: '6px',
+                backgroundColor: isDarkMode ? '#2a2a2a' : 'white',
+                color: isDarkMode ? '#ffffff' : '#000000'
+              }}
             >
               {CATEGORIES.map(cat => (
                 <option key={cat.id} value={cat.id}>
@@ -195,7 +220,14 @@ function TodoList() {
             <select 
               value={selectedPriority} 
               onChange={(e) => setSelectedPriority(e.target.value)}
-              style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '6px' }}
+              style={{ 
+                width: '100%', 
+                padding: '10px', 
+                border: `1px solid ${isDarkMode ? '#555' : '#ddd'}`, 
+                borderRadius: '6px',
+                backgroundColor: isDarkMode ? '#2a2a2a' : 'white',
+                color: isDarkMode ? '#ffffff' : '#000000'
+              }}
             >
               {PRIORITIES.map(priority => (
                 <option key={priority.id} value={priority.id}>
@@ -211,18 +243,25 @@ function TodoList() {
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '6px' }}
+              style={{ 
+                width: '100%', 
+                padding: '10px', 
+                border: `1px solid ${isDarkMode ? '#555' : '#ddd'}`, 
+                borderRadius: '6px',
+                backgroundColor: isDarkMode ? '#2a2a2a' : 'white',
+                color: isDarkMode ? '#ffffff' : '#000000'
+              }}
             />
           </div>
         </div>
-        
+
         <button 
           onClick={addTodo}
           disabled={!inputValue.trim()}
           style={{ 
             width: '100%',
             padding: '12px 24px', 
-            backgroundColor: inputValue.trim() ? '#667eea' : '#ccc', 
+            backgroundColor: inputValue.trim() ? (isDarkMode ? '#667eea' : '#667eea') : (isDarkMode ? '#444' : '#ccc'), 
             color: 'white', 
             border: 'none', 
             borderRadius: '8px', 
@@ -237,27 +276,39 @@ function TodoList() {
 
       {/* Search and Filters */}
       <div style={{ 
-        backgroundColor: 'white', 
+        backgroundColor: isDarkMode ? '#2a2a2a' : 'white', 
         padding: '15px', 
         borderRadius: '8px', 
         marginBottom: '20px',
-        border: '1px solid #eee'
+        border: `1px solid ${isDarkMode ? '#555' : '#eee'}`
       }}>
         <h4>🔍 Raadin & Filter</h4>
-        
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
           <input
             type="text"
             placeholder="Raadi hawlaha..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '6px' }}
+            style={{ 
+              padding: '8px', 
+              border: `1px solid ${isDarkMode ? '#555' : '#ddd'}`, 
+              borderRadius: '6px',
+              backgroundColor: isDarkMode ? '#333' : 'white',
+              color: isDarkMode ? '#fff' : '#000'
+            }}
           />
-          
+
           <select 
             value={filterCategory} 
             onChange={(e) => setFilterCategory(e.target.value)}
-            style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '6px' }}
+            style={{ 
+              padding: '8px', 
+              border: `1px solid ${isDarkMode ? '#555' : '#ddd'}`, 
+              borderRadius: '6px',
+              backgroundColor: isDarkMode ? '#2a2a2a' : 'white',
+              color: isDarkMode ? '#ffffff' : '#000000'
+            }}
           >
             <option value="all">Dhammaan Qaybaha</option>
             {CATEGORIES.map(cat => (
@@ -268,7 +319,13 @@ function TodoList() {
           <select 
             value={filterPriority} 
             onChange={(e) => setFilterPriority(e.target.value)}
-            style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '6px' }}
+            style={{ 
+              padding: '8px', 
+              border: `1px solid ${isDarkMode ? '#555' : '#ddd'}`, 
+              borderRadius: '6px',
+              backgroundColor: isDarkMode ? '#2a2a2a' : 'white',
+              color: isDarkMode ? '#ffffff' : '#000000'
+            }}
           >
             <option value="all">Dhammaan Muhiimadaha</option>
             {PRIORITIES.map(priority => (
@@ -279,7 +336,13 @@ function TodoList() {
           <select 
             value={sortBy} 
             onChange={(e) => setSortBy(e.target.value)}
-            style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '6px' }}
+            style={{ 
+              padding: '8px', 
+              border: `1px solid ${isDarkMode ? '#555' : '#ddd'}`, 
+              borderRadius: '6px',
+              backgroundColor: isDarkMode ? '#2a2a2a' : 'white',
+              color: isDarkMode ? '#ffffff' : '#000000'
+            }}
           >
             <option value="created">Taariikh La Sameeyay</option>
             <option value="priority">Muhiimada</option>
@@ -290,7 +353,7 @@ function TodoList() {
       </div>
 
       {filteredTodos.length === 0 ? (
-        <div className="empty-state" style={{ textAlign: 'center', padding: '40px', color: '#888' }}>
+        <div className="empty-state" style={{ textAlign: 'center', padding: '40px', color: isDarkMode ? '#aaa' : '#888' }}>
           <div style={{ fontSize: '48px', marginBottom: '10px' }}>
             {todos.length === 0 ? '📝' : '🔍'}
           </div>
@@ -318,10 +381,10 @@ function TodoList() {
             maxHeight: '400px', 
             overflowY: 'auto', 
             marginBottom: '1rem',
-            border: '1px solid #eee',
+            border: `1px solid ${isDarkMode ? '#555' : '#eee'}`,
             borderRadius: '8px',
             padding: '10px',
-            backgroundColor: 'white'
+            backgroundColor: isDarkMode ? '#2a2a2a' : 'white'
           }}>
             {filteredTodos.map((todo, index) => (
               <TodoItem 
@@ -331,6 +394,7 @@ function TodoList() {
                 onToggle={toggleComplete}
                 onDelete={deleteTodo}
                 onEdit={editTodo}
+                isDarkMode={isDarkMode} 
               />
             ))}
           </div>
@@ -340,33 +404,34 @@ function TodoList() {
             gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))',
             gap: '10px',
             padding: '15px',
-            backgroundColor: '#f8f9fa',
+            backgroundColor: isDarkMode ? '#2a2a2a' : '#f8f9fa',
             borderRadius: '8px',
             fontSize: '14px',
             marginBottom: '1rem',
-            textAlign: 'center'
+            textAlign: 'center',
+            color: isDarkMode ? '#eee' : '#333'
           }}>
             <div>
               <div style={{ fontWeight: 'bold', color: '#667eea' }}>{todos.length}</div>
-              <div style={{ color: '#666' }}>Guud</div>
+              <div style={{ color: isDarkMode ? '#aaa' : '#666' }}>Guud</div>
             </div>
             <div>
               <div style={{ fontWeight: 'bold', color: '#28a745' }}>{completedCount}</div>
-              <div style={{ color: '#666' }}>Dhameysay</div>
+              <div style={{ color: isDarkMode ? '#aaa' : '#666' }}>Dhameysay</div>
             </div>
             <div>
               <div style={{ fontWeight: 'bold', color: '#ffc107' }}>{pendingCount}</div>
-              <div style={{ color: '#666' }}>Sugaya</div>
+              <div style={{ color: isDarkMode ? '#aaa' : '#666' }}>Sugaya</div>
             </div>
             <div>
               <div style={{ fontWeight: 'bold', color: '#dc3545' }}>{overdueCount}</div>
-              <div style={{ color: '#666' }}>Dhaafay</div>
+              <div style={{ color: isDarkMode ? '#aaa' : '#666' }}>Dhaafay</div>
             </div>
             <div>
               <div style={{ fontWeight: 'bold', color: '#17a2b8' }}>
                 {todos.length > 0 ? Math.round((completedCount / todos.length) * 100) : 0}%
               </div>
-              <div style={{ color: '#666' }}>Dhamaystir</div>
+              <div style={{ color: isDarkMode ? '#aaa' : '#666' }}>Dhamaystir</div>
             </div>
           </div>
 
@@ -387,13 +452,13 @@ function TodoList() {
                 Tirtir Kuwa Dhameysay ({completedCount})
               </button>
             )}
-            
+
             {todos.length > 0 && (
               <button 
                 onClick={clearAllTodos}
                 style={{
                   padding: '10px 20px',
-                  background: '#6c757d',
+                  background: isDarkMode ? '#6c757d' : '#6c757d',
                   color: 'white',
                   border: 'none',
                   borderRadius: '8px',
@@ -412,7 +477,7 @@ function TodoList() {
 }
 
 // Enhanced TodoItem component
-function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
+function TodoItem({ todo, index, onToggle, onDelete, onEdit, isDarkMode }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(todo.text);
 
@@ -432,7 +497,7 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
 
   const category = CATEGORIES.find(cat => cat.id === todo.category);
   const priority = PRIORITIES.find(p => p.id === todo.priority);
-  
+
   const isOverdue = todo.dueDate && new Date(todo.dueDate) < new Date() && !todo.completed;
   const isDueSoon = todo.dueDate && !todo.completed && !isOverdue && 
     new Date(todo.dueDate) <= new Date(Date.now() + 24 * 60 * 60 * 1000); // Within 24 hours
@@ -446,36 +511,37 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
         alignItems: 'center',
         gap: '10px',
         padding: '12px',
-        border: `2px solid ${isOverdue ? '#dc3545' : isDueSoon ? '#ffc107' : '#eee'}`,
+        border: `2px solid ${isOverdue ? '#dc3545' : isDueSoon ? '#ffc107' : (isDarkMode ? '#555' : '#eee')}`,
         borderRadius: '8px',
         marginBottom: '8px',
-        backgroundColor: todo.completed ? '#f1f3f4' : isOverdue ? '#fff5f5' : isDueSoon ? '#fffbf0' : 'white',
+        backgroundColor: todo.completed ? (isDarkMode ? '#333' : '#f1f3f4') : isOverdue ? '#fff5f5' : isDueSoon ? '#fffbf0' : (isDarkMode ? '#2a2a2a' : 'white'),
         opacity: todo.completed ? 0.7 : 1,
-        transition: 'all 0.3s'
+        transition: 'all 0.3s',
+        color: isDarkMode ? '#ffffff' : '#000000'
       }}
     >
       <div style={{ 
         fontSize: '12px', 
-        color: '#999', 
+        color: isDarkMode ? '#aaa' : '#999', 
         minWidth: '20px',
         textAlign: 'center'
       }}>
         {index + 1}
       </div>
-      
+
       <input
         type="checkbox"
         checked={todo.completed}
         onChange={() => onToggle(todo.id)}
-        style={{ cursor: 'pointer' }}
+        style={{ cursor: 'pointer', accentColor: '#667eea' }}
       />
-      
+
       {/* Category & Priority */}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '60px' }}>
         <span style={{ fontSize: '20px' }}>{category?.emoji}</span>
         <span style={{ fontSize: '16px' }}>{priority?.emoji}</span>
       </div>
-      
+
       {isEditing ? (
         <input
           type="text"
@@ -488,9 +554,11 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
           style={{ 
             flex: 1, 
             padding: '8px', 
-            border: '2px solid #667eea', 
+            border: `2px solid ${isDarkMode ? '#667eea' : '#667eea'}`, 
             borderRadius: '4px',
-            fontSize: '14px'
+            fontSize: '14px',
+            backgroundColor: isDarkMode ? '#333' : 'white',
+            color: isDarkMode ? '#fff' : '#000'
           }}
           autoFocus
         />
@@ -501,17 +569,18 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
               textDecoration: todo.completed ? 'line-through' : 'none',
               fontSize: '14px',
               display: 'block',
-              fontWeight: priority?.id === 'high' ? 'bold' : 'normal'
+              fontWeight: priority?.id === 'high' ? 'bold' : 'normal',
+              color: isDarkMode ? '#ffffff' : '#000000'
             }}
           >
             {todo.text}
           </span>
-          <div style={{ fontSize: '11px', color: '#999', marginTop: '4px' }}>
+          <div style={{ fontSize: '11px', color: isDarkMode ? '#bbb' : '#999', marginTop: '4px' }}>
             <span>{category?.name} • {priority?.name}</span>
             {todo.dueDate && (
               <span style={{ 
                 marginLeft: '8px',
-                color: isOverdue ? '#dc3545' : isDueSoon ? '#ff8c00' : '#666'
+                color: isOverdue ? '#dc3545' : isDueSoon ? '#ff8c00' : (isDarkMode ? '#aaa' : '#666')
               }}>
                 📅 {new Date(todo.dueDate).toLocaleDateString('so-SO')}
                 {isOverdue && ' (Dhaafay!)'}
@@ -522,7 +591,7 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
           </div>
         </div>
       )}
-      
+
       <div style={{ display: 'flex', gap: '5px' }}>
         {isEditing ? (
           <>
@@ -565,7 +634,8 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
                 cursor: 'pointer',
                 fontSize: '16px',
                 padding: '4px',
-                borderRadius: '4px'
+                borderRadius: '4px',
+                color: isDarkMode ? '#ffffff' : '#333'
               }}
               title="Bedel"
             >
@@ -579,7 +649,8 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
                 cursor: 'pointer',
                 fontSize: '16px',
                 padding: '4px',
-                borderRadius: '4px'
+                borderRadius: '4px',
+                color: isDarkMode ? '#ffffff' : '#333'
               }}
               title="Tirtir"
             >
