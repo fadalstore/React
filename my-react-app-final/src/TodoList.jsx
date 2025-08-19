@@ -548,7 +548,7 @@ function TodoList() {
   const avgCompletionTime = todos.filter(todo => todo.completed && todo.completedAt && todo.createdAt)
     .map(todo => {
       const created = new Date(todo.createdAt);
-      const completed = new new Date(todo.completedAt);
+      const completed = new Date(todo.completedAt);
       return (completed - created) / (1000 * 60 * 60 * 24); // days
     })
     .reduce((acc, days, _, arr) => acc + days / arr.length, 0);
