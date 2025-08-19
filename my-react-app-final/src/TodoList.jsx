@@ -14,6 +14,13 @@ const PRIORITIES = [
   { id: 'high', name: 'Sare', color: '#dc3545', emoji: '🔴' }
 ];
 
+const TASK_TEMPLATES = [
+  { id: 'daily', name: 'Hawlaha Maalinlaha', tasks: ['☀️ Subax tooso', '💧 Biyo cab', '🏃‍♂️ Jimicsi samee', '📚 Wax akhriso'] },
+  { id: 'work', name: 'Hawlaha Shaqada', tasks: ['📧 Email-ada eeg', '📝 Report samee', '📞 Client la hadal', '📊 Data update gareey'] },
+  { id: 'study', name: 'Hawlaha Waxbarashada', tasks: ['📖 Buug akhriso', '✍️ Notes qor', '💻 Online course daawo', '🧠 Test samee'] },
+  { id: 'health', name: 'Hawlaha Caafimaadka', tasks: ['🚶‍♀️ Socod samee', '🥗 Cunto caafimaad leh cun', '😴 8 saacadood hurdo', '🧘‍♀️ Meditation samee'] }
+];
+
 function TodoList() {
   const [todos, setTodos] = useState([]);
   const [inputValue, setInputValue] = useState('');
@@ -25,6 +32,9 @@ function TodoList() {
   const [filterPriority, setFilterPriority] = useState('all');
   const [sortBy, setSortBy] = useState('created');
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const [activeTimers, setActiveTimers] = useState({});
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [timeSpent, setTimeSpent] = useState({});
 
   // Load todos from localStorage when component mounts
   useEffect(() => {
@@ -49,6 +59,57 @@ function TodoList() {
   const toggleDarkMode = () => {
     setIsDarkMode(!isDarkMode);
   };
+
+  // Timer functionality
+  useEffect(() => {
+    const intervals = {};
+    Object.keys(activeTimers).forEach(todoId => {
+      if (activeTimers[todoId]) {
+        intervals[todoId] = setInterval(() => {
+          setTimeSpent(prev => ({
+            ...prev,
+            [todoId]: (prev[todoId] || 0) + 1
+          }));
+        }, 1000);
+      }
+    });
+
+    return () => {
+      Object.values(intervals).forEach(interval => clearInterval(interval));
+    };
+  }, [activeTimers]);
+
+  function startTimer(todoId) {
+    setActiveTimers(prev => ({ ...prev, [todoId]: true }));
+  }
+
+  function stopTimer(todoId) {
+    setActiveTimers(prev => ({ ...prev, [todoId]: false }));
+  }
+
+  function formatTime(seconds) {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    return `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  }
+
+  function addTasksFromTemplate(templateId) {
+    const template = TASK_TEMPLATES.find(t => t.id === templateId);
+    if (template) {
+      const newTodos = template.tasks.map(task => ({
+        id: Date.now() + Math.random(),
+        text: task,
+        completed: false,
+        category: templateId === 'work' ? 'work' : templateId === 'study' ? 'study' : templateId === 'health' ? 'health' : 'personal',
+        priority: 'medium',
+        dueDate: null,
+        createdAt: new Date().toISOString()
+      }));
+      setTodos([...todos, ...newTodos]);
+      setShowTemplates(false);
+    }
+  }
 
   function addTodo() {
     if (inputValue.trim()) {
@@ -317,24 +378,104 @@ function TodoList() {
           </div>
         </div>
 
-        <button 
-          onClick={addTodo}
-          disabled={!inputValue.trim()}
-          style={{ 
-            width: '100%',
-            padding: '12px 24px', 
-            backgroundColor: inputValue.trim() ? (isDarkMode ? '#667eea' : '#667eea') : (isDarkMode ? '#444' : '#ccc'), 
-            color: 'white', 
-            border: 'none', 
-            borderRadius: '8px', 
-            cursor: inputValue.trim() ? 'pointer' : 'not-allowed',
-            fontSize: '16px',
-            fontWeight: 'bold'
-          }}
-        >
-          ➕ Ku Dar Hawlaha
-        </button>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button 
+            onClick={addTodo}
+            disabled={!inputValue.trim()}
+            style={{ 
+              flex: 1,
+              padding: '12px 24px', 
+              backgroundColor: inputValue.trim() ? (isDarkMode ? '#667eea' : '#667eea') : (isDarkMode ? '#444' : '#ccc'), 
+              color: 'white', 
+              border: 'none', 
+              borderRadius: '8px', 
+              cursor: inputValue.trim() ? 'pointer' : 'not-allowed',
+              fontSize: '16px',
+              fontWeight: 'bold'
+            }}
+          >
+            ➕ Ku Dar Hawlaha
+          </button>
+          
+          <button 
+            onClick={() => setShowTemplates(!showTemplates)}
+            style={{ 
+              padding: '12px 20px', 
+              backgroundColor: '#17a2b8', 
+              color: 'white', 
+              border: 'none', 
+              borderRadius: '8px', 
+              cursor: 'pointer',
+              fontSize: '16px',
+              fontWeight: 'bold'
+            }}
+          >
+            📋 Templates
+          </button>
+        </div>
       </div>
+
+      {/* Task Templates */}
+      {showTemplates && (
+        <div style={{
+          backgroundColor: isDarkMode ? '#2a2a2a' : 'white',
+          padding: '20px',
+          borderRadius: '10px',
+          marginBottom: '20px',
+          border: `2px solid ${isDarkMode ? '#667eea' : '#667eea'}`
+        }}>
+          <h4 style={{ textAlign: 'center', marginBottom: '15px', color: '#667eea' }}>
+            📋 Hawlaha Templates
+          </h4>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '15px' }}>
+            {TASK_TEMPLATES.map(template => (
+              <div key={template.id} style={{
+                backgroundColor: isDarkMode ? '#1e1e1e' : '#f8f9ff',
+                padding: '15px',
+                borderRadius: '8px',
+                border: `1px solid ${isDarkMode ? '#555' : '#eee'}`
+              }}>
+                <h5 style={{ marginBottom: '10px', color: isDarkMode ? '#fff' : '#333' }}>{template.name}</h5>
+                <ul style={{ fontSize: '13px', marginBottom: '15px', paddingLeft: '20px' }}>
+                  {template.tasks.map((task, index) => (
+                    <li key={index} style={{ color: isDarkMode ? '#ccc' : '#666', marginBottom: '5px' }}>{task}</li>
+                  ))}
+                </ul>
+                <button
+                  onClick={() => addTasksFromTemplate(template.id)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    backgroundColor: '#667eea',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    fontSize: '14px'
+                  }}
+                >
+                  ➕ Ku Dar Template
+                </button>
+              </div>
+            ))}
+          </div>
+          <div style={{ textAlign: 'center', marginTop: '15px' }}>
+            <button
+              onClick={() => setShowTemplates(false)}
+              style={{
+                padding: '10px 20px',
+                backgroundColor: '#6c757d',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer'
+              }}
+            >
+              ✕ Xir Templates
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Search and Filters */}
       <div style={{ 
@@ -456,7 +597,12 @@ function TodoList() {
                 onToggle={toggleComplete}
                 onDelete={deleteTodo}
                 onEdit={editTodo}
-                isDarkMode={isDarkMode} 
+                isDarkMode={isDarkMode}
+                isTimerActive={activeTimers[todo.id] || false}
+                timeSpent={timeSpent[todo.id] || 0}
+                onStartTimer={() => startTimer(todo.id)}
+                onStopTimer={() => stopTimer(todo.id)}
+                formatTime={formatTime}
               />
             ))}
           </div>
@@ -649,7 +795,7 @@ function TodoList() {
 }
 
 // Enhanced TodoItem component
-function TodoItem({ todo, index, onToggle, onDelete, onEdit, isDarkMode }) {
+function TodoItem({ todo, index, onToggle, onDelete, onEdit, isDarkMode, isTimerActive, timeSpent, onStartTimer, onStopTimer, formatTime }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(todo.text);
 
@@ -760,11 +906,39 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit, isDarkMode }) {
               </span>
             )}
             <span style={{ marginLeft: '8px' }}>• {createdDate}</span>
+            {timeSpent > 0 && (
+              <span style={{ 
+                marginLeft: '8px',
+                color: '#17a2b8',
+                fontWeight: 'bold'
+              }}>
+                ⏰ {formatTime(timeSpent)}
+              </span>
+            )}
           </div>
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '5px' }}>
+      <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
+        {!isEditing && !todo.completed && (
+          <button 
+            onClick={isTimerActive ? onStopTimer : onStartTimer}
+            style={{
+              background: isTimerActive ? '#dc3545' : '#17a2b8',
+              color: 'white',
+              border: 'none',
+              borderRadius: '4px',
+              padding: '4px 8px',
+              cursor: 'pointer',
+              fontSize: '12px',
+              fontWeight: 'bold'
+            }}
+            title={isTimerActive ? 'Stop Timer' : 'Start Timer'}
+          >
+            {isTimerActive ? '⏸️' : '▶️'}
+          </button>
+        )}
+        
         {isEditing ? (
           <>
             <button 
