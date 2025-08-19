@@ -1,9 +1,30 @@
 
 import { useState, useEffect } from 'react';
 
+const CATEGORIES = [
+  { id: 'work', name: 'Shaqo', color: '#667eea', emoji: '💼' },
+  { id: 'personal', name: 'Shakhsi', color: '#f093fb', emoji: '🏠' },
+  { id: 'study', name: 'Waxbarasho', color: '#4facfe', emoji: '📚' },
+  { id: 'health', name: 'Caafimaad', color: '#43e97b', emoji: '💚' },
+  { id: 'other', name: 'Kale', color: '#fad0c4', emoji: '📝' }
+];
+
+const PRIORITIES = [
+  { id: 'low', name: 'Hoose', color: '#28a745', emoji: '🟢' },
+  { id: 'medium', name: 'Dhexe', color: '#ffc107', emoji: '🟡' },
+  { id: 'high', name: 'Sare', color: '#dc3545', emoji: '🔴' }
+];
+
 function TodoList() {
   const [todos, setTodos] = useState([]);
   const [inputValue, setInputValue] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('personal');
+  const [selectedPriority, setSelectedPriority] = useState('medium');
+  const [dueDate, setDueDate] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterCategory, setFilterCategory] = useState('all');
+  const [filterPriority, setFilterPriority] = useState('all');
+  const [sortBy, setSortBy] = useState('created');
 
   // Load todos from localStorage when component mounts
   useEffect(() => {
@@ -30,10 +51,14 @@ function TodoList() {
         id: Date.now(),
         text: inputValue.trim(),
         completed: false,
+        category: selectedCategory,
+        priority: selectedPriority,
+        dueDate: dueDate || null,
         createdAt: new Date().toISOString()
       };
       setTodos([...todos, newTodo]);
       setInputValue('');
+      setDueDate('');
     }
   }
 
@@ -74,18 +99,45 @@ function TodoList() {
     }
   }
 
+  // Filter and sort todos
+  const filteredTodos = todos
+    .filter(todo => {
+      const matchesSearch = todo.text.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesCategory = filterCategory === 'all' || todo.category === filterCategory;
+      const matchesPriority = filterPriority === 'all' || todo.priority === filterPriority;
+      return matchesSearch && matchesCategory && matchesPriority;
+    })
+    .sort((a, b) => {
+      switch (sortBy) {
+        case 'priority':
+          const priorityOrder = { high: 3, medium: 2, low: 1 };
+          return priorityOrder[b.priority] - priorityOrder[a.priority];
+        case 'dueDate':
+          if (!a.dueDate && !b.dueDate) return 0;
+          if (!a.dueDate) return 1;
+          if (!b.dueDate) return -1;
+          return new Date(a.dueDate) - new Date(b.dueDate);
+        case 'category':
+          return a.category.localeCompare(b.category);
+        default:
+          return new Date(b.createdAt) - new Date(a.createdAt);
+      }
+    });
+
   const completedCount = todos.filter(todo => todo.completed).length;
   const pendingCount = todos.length - completedCount;
+  const overdueCount = todos.filter(todo => 
+    todo.dueDate && new Date(todo.dueDate) < new Date() && !todo.completed
+  ).length;
 
   return (
     <div style={{ 
       border: '2px solid #667eea', 
       padding: '20px', 
-      margin: '20px 0', 
+      margin: '20px auto', 
       borderRadius: '10px', 
       backgroundColor: '#f8f9ff',
-      maxWidth: '800px',
-      margin: '20px auto'
+      maxWidth: '900px'
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
         <h3>📝 Liiska Hawlahaaga</h3>
@@ -94,43 +146,171 @@ function TodoList() {
         </div>
       </div>
       
-      <div className="todo-input" style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
-        <input
-          type="text"
-          placeholder="Hawl cusub geli..."
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onKeyPress={(e) => e.key === 'Enter' && addTodo()}
-          style={{ 
-            flex: 1, 
-            padding: '12px', 
-            border: '2px solid #ddd', 
-            borderRadius: '8px', 
-            fontSize: '16px' 
-          }}
-        />
+      {/* Add Todo Form */}
+      <div style={{ 
+        backgroundColor: 'white', 
+        padding: '20px', 
+        borderRadius: '10px', 
+        marginBottom: '20px',
+        border: '1px solid #eee'
+      }}>
+        <h4>Hawl Cusub Ku Dar</h4>
+        
+        <div style={{ marginBottom: '15px' }}>
+          <input
+            type="text"
+            placeholder="Hawl cusub geli..."
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && addTodo()}
+            style={{ 
+              width: '100%', 
+              padding: '12px', 
+              border: '2px solid #ddd', 
+              borderRadius: '8px', 
+              fontSize: '16px',
+              marginBottom: '10px'
+            }}
+          />
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '15px', marginBottom: '15px' }}>
+          <div>
+            <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>Qaybta:</label>
+            <select 
+              value={selectedCategory} 
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '6px' }}
+            >
+              {CATEGORIES.map(cat => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.emoji} {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>Muhiimada:</label>
+            <select 
+              value={selectedPriority} 
+              onChange={(e) => setSelectedPriority(e.target.value)}
+              style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '6px' }}
+            >
+              {PRIORITIES.map(priority => (
+                <option key={priority.id} value={priority.id}>
+                  {priority.emoji} {priority.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>Taariikh Dhamaad:</label>
+            <input
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '6px' }}
+            />
+          </div>
+        </div>
+        
         <button 
           onClick={addTodo}
           disabled={!inputValue.trim()}
           style={{ 
+            width: '100%',
             padding: '12px 24px', 
             backgroundColor: inputValue.trim() ? '#667eea' : '#ccc', 
             color: 'white', 
             border: 'none', 
             borderRadius: '8px', 
             cursor: inputValue.trim() ? 'pointer' : 'not-allowed',
-            transition: 'background-color 0.3s'
+            fontSize: '16px',
+            fontWeight: 'bold'
           }}
         >
-          Ku Dar
+          ➕ Ku Dar Hawlaha
         </button>
       </div>
 
-      {todos.length === 0 ? (
+      {/* Search and Filters */}
+      <div style={{ 
+        backgroundColor: 'white', 
+        padding: '15px', 
+        borderRadius: '8px', 
+        marginBottom: '20px',
+        border: '1px solid #eee'
+      }}>
+        <h4>🔍 Raadin & Filter</h4>
+        
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+          <input
+            type="text"
+            placeholder="Raadi hawlaha..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '6px' }}
+          />
+          
+          <select 
+            value={filterCategory} 
+            onChange={(e) => setFilterCategory(e.target.value)}
+            style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '6px' }}
+          >
+            <option value="all">Dhammaan Qaybaha</option>
+            {CATEGORIES.map(cat => (
+              <option key={cat.id} value={cat.id}>{cat.emoji} {cat.name}</option>
+            ))}
+          </select>
+
+          <select 
+            value={filterPriority} 
+            onChange={(e) => setFilterPriority(e.target.value)}
+            style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '6px' }}
+          >
+            <option value="all">Dhammaan Muhiimadaha</option>
+            {PRIORITIES.map(priority => (
+              <option key={priority.id} value={priority.id}>{priority.emoji} {priority.name}</option>
+            ))}
+          </select>
+
+          <select 
+            value={sortBy} 
+            onChange={(e) => setSortBy(e.target.value)}
+            style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '6px' }}
+          >
+            <option value="created">Taariikh La Sameeyay</option>
+            <option value="priority">Muhiimada</option>
+            <option value="dueDate">Taariikh Dhamaad</option>
+            <option value="category">Qaybta</option>
+          </select>
+        </div>
+      </div>
+
+      {filteredTodos.length === 0 ? (
         <div className="empty-state" style={{ textAlign: 'center', padding: '40px', color: '#888' }}>
-          <div style={{ fontSize: '48px', marginBottom: '10px' }}>📝</div>
-          <p>Hawl ma jirto! Hawl cusub ku dar</p>
-          <small style={{ color: '#aaa' }}>Data-da waxaa lagu kaydiyaa browser-kaaga</small>
+          <div style={{ fontSize: '48px', marginBottom: '10px' }}>
+            {todos.length === 0 ? '📝' : '🔍'}
+          </div>
+          <p>{todos.length === 0 ? 'Hawl ma jirto! Hawl cusub ku dar' : 'Ma jiro hawl ku habboon filters-kaaga'}</p>
+          {searchTerm && (
+            <button 
+              onClick={() => setSearchTerm('')}
+              style={{ 
+                padding: '8px 16px', 
+                background: '#667eea', 
+                color: 'white', 
+                border: 'none', 
+                borderRadius: '6px',
+                cursor: 'pointer',
+                marginTop: '10px'
+              }}
+            >
+              Nadiifi Search
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -140,9 +320,10 @@ function TodoList() {
             marginBottom: '1rem',
             border: '1px solid #eee',
             borderRadius: '8px',
-            padding: '10px'
+            padding: '10px',
+            backgroundColor: 'white'
           }}>
-            {todos.map((todo, index) => (
+            {filteredTodos.map((todo, index) => (
               <TodoItem 
                 key={todo.id} 
                 todo={todo} 
@@ -156,7 +337,7 @@ function TodoList() {
 
           <div className="todo-stats" style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))',
             gap: '10px',
             padding: '15px',
             backgroundColor: '#f8f9fa',
@@ -167,7 +348,7 @@ function TodoList() {
           }}>
             <div>
               <div style={{ fontWeight: 'bold', color: '#667eea' }}>{todos.length}</div>
-              <div style={{ color: '#666' }}>Guud ahaan</div>
+              <div style={{ color: '#666' }}>Guud</div>
             </div>
             <div>
               <div style={{ fontWeight: 'bold', color: '#28a745' }}>{completedCount}</div>
@@ -176,6 +357,10 @@ function TodoList() {
             <div>
               <div style={{ fontWeight: 'bold', color: '#ffc107' }}>{pendingCount}</div>
               <div style={{ color: '#666' }}>Sugaya</div>
+            </div>
+            <div>
+              <div style={{ fontWeight: 'bold', color: '#dc3545' }}>{overdueCount}</div>
+              <div style={{ color: '#666' }}>Dhaafay</div>
             </div>
             <div>
               <div style={{ fontWeight: 'bold', color: '#17a2b8' }}>
@@ -226,7 +411,7 @@ function TodoList() {
   );
 }
 
-// Separate TodoItem component for better organization
+// Enhanced TodoItem component
 function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(todo.text);
@@ -245,8 +430,14 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
     setIsEditing(false);
   }
 
+  const category = CATEGORIES.find(cat => cat.id === todo.category);
+  const priority = PRIORITIES.find(p => p.id === todo.priority);
+  
+  const isOverdue = todo.dueDate && new Date(todo.dueDate) < new Date() && !todo.completed;
+  const isDueSoon = todo.dueDate && !todo.completed && !isOverdue && 
+    new Date(todo.dueDate) <= new Date(Date.now() + 24 * 60 * 60 * 1000); // Within 24 hours
+
   const createdDate = new Date(todo.createdAt).toLocaleDateString('so-SO');
-  const createdTime = new Date(todo.createdAt).toLocaleTimeString('so-SO', { hour: '2-digit', minute: '2-digit' });
 
   return (
     <div 
@@ -255,10 +446,10 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
         alignItems: 'center',
         gap: '10px',
         padding: '12px',
-        border: '1px solid #eee',
+        border: `2px solid ${isOverdue ? '#dc3545' : isDueSoon ? '#ffc107' : '#eee'}`,
         borderRadius: '8px',
         marginBottom: '8px',
-        backgroundColor: todo.completed ? '#f1f3f4' : 'white',
+        backgroundColor: todo.completed ? '#f1f3f4' : isOverdue ? '#fff5f5' : isDueSoon ? '#fffbf0' : 'white',
         opacity: todo.completed ? 0.7 : 1,
         transition: 'all 0.3s'
       }}
@@ -278,6 +469,12 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
         onChange={() => onToggle(todo.id)}
         style={{ cursor: 'pointer' }}
       />
+      
+      {/* Category & Priority */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '60px' }}>
+        <span style={{ fontSize: '20px' }}>{category?.emoji}</span>
+        <span style={{ fontSize: '16px' }}>{priority?.emoji}</span>
+      </div>
       
       {isEditing ? (
         <input
@@ -303,15 +500,26 @@ function TodoItem({ todo, index, onToggle, onDelete, onEdit }) {
             style={{ 
               textDecoration: todo.completed ? 'line-through' : 'none',
               fontSize: '14px',
-              display: 'block'
+              display: 'block',
+              fontWeight: priority?.id === 'high' ? 'bold' : 'normal'
             }}
           >
             {todo.text}
           </span>
-          <small style={{ color: '#999', fontSize: '11px' }}>
-            {createdDate} {createdTime}
-            {todo.editedAt && ' • Waa la beddelay'}
-          </small>
+          <div style={{ fontSize: '11px', color: '#999', marginTop: '4px' }}>
+            <span>{category?.name} • {priority?.name}</span>
+            {todo.dueDate && (
+              <span style={{ 
+                marginLeft: '8px',
+                color: isOverdue ? '#dc3545' : isDueSoon ? '#ff8c00' : '#666'
+              }}>
+                📅 {new Date(todo.dueDate).toLocaleDateString('so-SO')}
+                {isOverdue && ' (Dhaafay!)'}
+                {isDueSoon && ' (Dhow!)'}
+              </span>
+            )}
+            <span style={{ marginLeft: '8px' }}>• {createdDate}</span>
+          </div>
         </div>
       )}
       
