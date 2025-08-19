@@ -32,4 +32,4 @@ mode = "sequential"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd my-react-app-final && npm run build && cd .. && node index.js"
+args = "cd my-react-app-final && npm install && npm run build && cd .. && node index.js"
